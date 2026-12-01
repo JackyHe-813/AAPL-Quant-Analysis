@@ -53,7 +53,10 @@ def build_backtest_frame(prices: pd.DataFrame, config: BacktestConfig) -> pd.Dat
     frame.loc[frame["long_ma"].isna(), "signal"] = np.nan
     frame["position"] = frame["signal"].shift(1)  # prevent same-day look-ahead
     frame["turnover"] = frame["position"].diff().abs()
-    frame.iloc[0, frame.columns.get_loc("turnover")] = abs(float(frame["position"].iloc[0]))
+    # Count the first valid long position as an initial entry from cash.
+    first_valid = frame["position"].first_valid_index()
+    if first_valid is not None:
+        frame.loc[first_valid, "turnover"] = abs(float(frame.loc[first_valid, "position"]))
     frame["turnover"] = frame["turnover"].fillna(0.0)
     cost_rate = config.transaction_cost_bps / 10_000
     frame["transaction_cost"] = frame["turnover"] * cost_rate
